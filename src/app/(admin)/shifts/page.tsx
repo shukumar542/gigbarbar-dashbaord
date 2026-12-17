@@ -33,7 +33,7 @@ export default function Shifts() {
       </div>
 
       <div className="table-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead>
             <tr>
               <th>When</th>
@@ -51,22 +51,22 @@ export default function Shifts() {
               const m = split(s.shopPays, s.chair ? db.settings.proHasClientsFeePercent : db.settings.serviceFeePercent);
               return (
                 <tr key={s.id} onClick={() => setOpen(s.id)}>
-                  <td>
+                  <td data-label="When">
                     <b>{day(s.start)}</b>
                     <br />
                     <small style={{ color: "var(--muted)" }}>
                       {s.startTime} to {s.endTime}
                     </small>
                   </td>
-                  <td>
+                  <td data-label="Shop">
                     {shopName(db, s.shopId)} {s.urgent ? <Badge tone="urgent">Urgent</Badge> : null}
                   </td>
-                  <td>{s.role} {s.chair ? <Badge tone="muted">Pro has clients</Badge> : null}</td>
-                  <td>{s.hiredProId ? proName(db, s.hiredProId) : <span style={{ color: "var(--muted)" }}>{s.applicants} applied</span>}</td>
-                  <td className="num">{s.chair ? <small>Pro pays </small> : null}{gbp(s.shopPays)}</td>
-                  <td className="num">{s.chair ? <small>Shop gets </small> : null}{gbp(m.proGets)}</td>
-                  <td className="num">{gbp(m.fee)}</td>
-                  <td>
+                  <td data-label="Role">{s.role} {s.chair ? <Badge tone="muted">Pro has clients</Badge> : null}</td>
+                  <td data-label="Pro">{s.hiredProId ? proName(db, s.hiredProId) : <span style={{ color: "var(--muted)" }}>{s.applicants} applied</span>}</td>
+                  <td className="num" data-label="Shop pays">{s.chair ? <small>Pro pays </small> : null}{gbp(s.shopPays)}</td>
+                  <td className="num" data-label="Pro gets">{s.chair ? <small>Shop gets </small> : null}{gbp(m.proGets)}</td>
+                  <td className="num" data-label="Fee">{gbp(m.fee)}</td>
+                  <td data-label="Status">
                     <Badge tone={tone(s.status)}>{s.status}</Badge>
                   </td>
                 </tr>
@@ -129,7 +129,8 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
         </dl>
       </div>
 
-      {s.status === "cancelled" ? <div className="notice">Cancelled by {s.cancelledBy}. {s.cancelReason}</div> : null}
+      {s.status === "cancelled" ? <div className="notice">Cancelled by {s.cancelledBy}. {s.cancelReason}{s.outcomePercent !== undefined ? ` Outcome changed: the pro gets ${s.outcomePercent}%.` : ""}</div> : null}
+      {s.noShow ? <div className="notice">No-show recorded: {s.noShow === "pro" ? "the pro" : "the shop"} did not turn up.</div> : null}
       {reports.length > 0 ? (
         <div className="notice">
           {reports.length} report{reports.length === 1 ? "" : "s"} about this shift. <Link href="/reports" style={{ color: "var(--bronze)", fontWeight: 800 }}>Open reports</Link>
@@ -143,6 +144,27 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
             Cancel this shift
           </button>
           {s.status === "booked" ? <small style={{ color: "var(--muted)" }}>{rule} You can change any amount in Payments.</small> : null}
+        </div>
+      ) : null}
+
+      {s.status === "booked" || s.status === "done" ? (
+        <div className="section">
+          <h4>No-show</h4>
+          <div className="row">
+            <button className="btn outline" disabled={!!s.noShow || !s.hiredProId} onClick={() => actions.markNoShow(s.id, "pro")}>Mark pro no-show</button>
+            <button className="btn outline" disabled={!!s.noShow} onClick={() => actions.markNoShow(s.id, "shop")}>Mark shop no-show</button>
+          </div>
+        </div>
+      ) : null}
+      {s.status === "cancelled" && s.hiredProId ? (
+        <div className="section">
+          <h4>Change cancellation outcome</h4>
+          <div className="row">
+            {[0, 50, 100].map((n) => (
+              <button key={n} className="btn ghost sm" onClick={() => actions.setCancelOutcome(s.id, n)}>Pro gets {n}%</button>
+            ))}
+          </div>
+          <small style={{ color: "var(--muted)" }}>Use this when the standard rule does not fit what happened. Amounts are paid from Payments.</small>
         </div>
       ) : null}
 

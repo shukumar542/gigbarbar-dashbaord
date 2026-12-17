@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Empty, PageHead, Stat } from "@/components/ui";
-import { ago, gbp, hoursWaiting } from "@/lib/format";
+import { ago, dataDaysLeft, gbp, hoursWaiting } from "@/lib/format";
 import { useDB } from "@/lib/store";
 
 export default function Overview() {
@@ -35,12 +35,13 @@ function Body({ db }: { db: NonNullable<ReturnType<typeof useDB>> }) {
     .sort((a, b) => a.days - b.days);
 
   const dataOpen = db.dataRequests.filter((r) => r.status === "open");
-  const dataLate = dataOpen.filter((r) => now - r.at > 21 * 86400000);
+  const dataLate = dataOpen.filter((r) => dataDaysLeft(r.at, now) <= 7);
+  const dataLeast = dataLate.length ? Math.min(...dataLate.map((r) => dataDaysLeft(r.at, now))) : 0;
   const attention = [
     pending.length > 0 && { href: "/approvals", icon: "shield", text: `${pending.length} pro${pending.length === 1 ? "" : "s"} waiting for approval`, hot: overdue.length > 0, sub: overdue.length > 0 ? `${overdue.length} waiting longer than ${set.verificationTargetHours} hours` : `Target is ${set.verificationTargetHours} hours` },
     openReports.length > 0 && { href: "/reports", icon: "flag", text: `${openReports.length} open report${openReports.length === 1 ? "" : "s"}`, sub: "Reply, refund, give a strike or pause an account" },
     held.length > 0 && { href: "/payments", icon: "card", text: `${held.length} payment${held.length === 1 ? "" : "s"} on hold`, sub: `${gbp(held.reduce((n, p) => n + p.shopPays, 0))} held in total` },
-    dataOpen.length > 0 && { href: "/data-requests", icon: "shield", text: `${dataOpen.length} data request${dataOpen.length === 1 ? "" : "s"} open`, hot: dataLate.length > 0, sub: dataLate.length > 0 ? `${dataLate.length} must be answered within 9 days` : "Copy or delete a person's data. Answer within one month" },
+    dataOpen.length > 0 && { href: "/data-requests", icon: "shield", text: `${dataOpen.length} data request${dataOpen.length === 1 ? "" : "s"} open`, hot: dataLate.length > 0, sub: dataLate.length > 0 ? `${dataLate.length} due within 7 days. ${dataLeast < 0 ? `One is ${-dataLeast} days late` : `Next one in ${dataLeast} days`}` : "Copy or delete a person's data. Answer within one month" },
     soon.length > 0 && { href: "/users", icon: "alert", text: `${soon.length} pro insurance${soon.length === 1 ? "" : "s"} ending soon`, sub: soon.map((x) => `${x.p.name} (${x.days < 0 ? "ended" : `${x.days} days`})`).join(", ") },
   ].filter(Boolean) as { href: string; icon: string; text: string; sub: string; hot?: boolean }[];
 

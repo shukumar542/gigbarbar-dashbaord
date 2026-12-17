@@ -1,6 +1,6 @@
 import type { AccountStatus, DB, DocKey, Pro } from "./types";
 
-export const gbp = (n: number) => `£${n.toLocaleString("en-GB")}`;
+export const gbp = (n: number) => `£${(Math.round(n * 100) / 100).toLocaleString("en-GB", Number.isInteger(Math.round(n * 100) / 100) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const day = (t: number) => new Date(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 export const dateTime = (t: number) => `${day(t)}, ${new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
@@ -33,7 +33,9 @@ export const STATUS_LABEL: Record<AccountStatus, string> = {
   rejected: "Rejected",
 };
 
-export const allDocsApproved = (p: Pro) => (Object.keys(p.docs) as DocKey[]).every((k) => p.docs[k].state === "approved");
+/** Photo ID and insurance must be approved. The certificate is optional: a missing one does not block approval, an uploaded one still has to be approved or rejected. */
+export const allDocsApproved = (p: Pro) =>
+  (Object.keys(p.docs) as DocKey[]).every((k) => (k === "certificate" ? p.docs[k].state !== "submitted" && p.docs[k].state !== "rejected" : p.docs[k].state === "approved"));
 export const hoursWaiting = (p: Pro) => Math.round((Date.now() - p.joined) / 3600000);
 
 export const proName = (db: DB, id?: string) => db.pros.find((p) => p.id === id)?.name ?? "No one yet";
@@ -41,3 +43,7 @@ export const shopName = (db: DB, id?: string) => db.shops.find((s) => s.id === i
 
 /** A rating stays hidden until it has enough ratings. Same rule as the apps. */
 export const ratingText = (rating: number, count: number, min: number) => (count >= min ? `★ ${rating.toFixed(1)}` : "New");
+
+/** UK GDPR: a data request must be answered within one month. */
+export const DATA_MONTH_MS = 30 * 24 * 3600 * 1000;
+export const dataDaysLeft = (at: number, now: number) => Math.ceil((at + DATA_MONTH_MS - now) / 86400000);

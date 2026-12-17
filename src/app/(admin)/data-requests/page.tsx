@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { Badge, Empty, Modal, PageHead, ReasonModal, Tabs } from "@/components/ui";
-import { dateTime, day } from "@/lib/format";
+import { DATA_MONTH_MS as MONTH, dataDaysLeft, dateTime, day } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
 import type { DataRequest, DB } from "@/lib/types";
 
-const MONTH = 30 * 24 * 3600 * 1000; // UK GDPR: answer within one month
 
 const who = (db: DB, r: DataRequest) => (r.role === "pro" ? db.pros.find((p) => p.id === r.userId)?.name : db.shops.find((s) => s.id === r.userId)?.business) ?? "Unknown user";
 const KIND = { export: "Send a copy of their data", erase: "Delete their data" } as const;
@@ -35,13 +34,14 @@ function Body({ db }: { db: DB }) {
       </PageHead>
 
       <div className="table-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead>
             <tr>
               <th>Asked</th>
               <th>Who</th>
               <th>What they want</th>
               <th>Answer by</th>
+              <th>Days left</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -52,15 +52,16 @@ function Body({ db }: { db: DB }) {
               const soon = r.status === "open" && !late && due - now < 7 * 24 * 3600 * 1000;
               return (
                 <tr key={r.id} onClick={() => setOpenId(r.id)}>
-                  <td>{dateTime(r.at)}</td>
-                  <td>
+                  <td data-label="Asked">{dateTime(r.at)}</td>
+                  <td data-label="Who">
                     <b>{who(db, r)}</b>
                     <br />
                     <small style={{ color: "var(--muted)" }}>{r.role === "pro" ? "Pro" : "Shop"}</small>
                   </td>
-                  <td>{r.kind === "export" ? "Copy of their data" : "Delete their data"}</td>
-                  <td>{day(due)}</td>
-                  <td>
+                  <td data-label="What they want">{r.kind === "export" ? "Copy of their data" : "Delete their data"}</td>
+                  <td data-label="Answer by">{day(due)}</td>
+                  <td data-label="Days left">{r.status === "open" ? (late ? `${-dataDaysLeft(r.at, now)} days late` : `${dataDaysLeft(r.at, now)} days`) : ""}</td>
+                  <td data-label="Status">
                     <Badge tone={r.status === "done" ? "ok" : r.status === "declined" ? "muted" : late ? "urgent" : soon ? "urgent" : "muted"}>
                       {r.status === "done" ? "Done" : r.status === "declined" ? "Declined" : late ? "Late" : soon ? "Due soon" : "Open"}
                     </Badge>

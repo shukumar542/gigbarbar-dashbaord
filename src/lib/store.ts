@@ -6,7 +6,7 @@ import type { AccountStatus, DB, DocKey, Settings } from "./types";
 
 // A tiny store. The data is saved in this browser, so a reload keeps your changes.
 // When the backend exists, these functions become API calls and the screens stay the same.
-const KEY = "gigbarber.admin.v4";
+const KEY = "gigbarber.admin.v8";
 
 let state: DB | null = null;
 const listeners = new Set<() => void>();
@@ -83,14 +83,18 @@ export function useToast() {
 }
 
 // ---------- actions ----------
-const gbp = (n: number) => `£${n}`;
+const gbp = (n: number) => `£${Math.round(n * 100) / 100}`;
 
 export const actions = {
-  reviewDoc(proId: string, key: DocKey, decision: "approved" | "rejected", note?: string) {
+  info(text: string) {
+    say(text);
+  },
+
+  reviewDoc(proId: string, key: DocKey, decision: "approved" | "rejected", note?: string, expiry?: string) {
     mutate((db) => {
       const p = db.pros.find((x) => x.id === proId);
       if (!p) return;
-      p.docs[key] = { ...p.docs[key], state: decision, note: decision === "rejected" ? note : undefined };
+      p.docs[key] = { ...p.docs[key], state: decision, note: decision === "rejected" ? note : undefined, ...(expiry ? { expiry } : {}) };
       if (key === "insurance" && decision === "approved" && p.photo) p.photoChecked = true; // the first picture is checked with the insurance check
       const label = key === "id" ? "photo ID" : key;
       return `${decision === "approved" ? "Approved" : "Rejected"} ${p.name}'s ${label}`;
@@ -187,6 +191,30 @@ export const actions = {
       return `Sent a warning to ${"name" in u ? u.name : u.business}`;
     });
     say("Warning sent");
+  },
+
+  markNoShow(shiftId: string, who: "pro" | "shop") {
+    mutate((db) => {
+      const s = db.shifts.find((x) => x.id === shiftId);
+      if (!s) return;
+      s.noShow = who;
+      if (who === "pro") {
+        const p = db.pros.find((x) => x.id === s.hiredProId);
+        if (p) p.strikes += 1;
+      }
+      return `Marked ${who === "pro" ? "the pro" : "the shop"} as a no-show on a ${s.role} shift`;
+    });
+    say(who === "pro" ? "No-show recorded. The pro gets a strike." : "No-show recorded for the shop.");
+  },
+
+  setCancelOutcome(shiftId: string, proGetsPercent: number) {
+    mutate((db) => {
+      const s = db.shifts.find((x) => x.id === shiftId);
+      if (!s) return;
+      s.outcomePercent = proGetsPercent;
+      return `Changed the cancellation outcome: the pro gets ${proGetsPercent}%`;
+    });
+    say("Cancellation outcome changed");
   },
 
   cancelShift(shiftId: string, reason: string) {

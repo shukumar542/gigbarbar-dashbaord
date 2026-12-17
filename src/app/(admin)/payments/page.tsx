@@ -20,23 +20,38 @@ export default function Payments() {
   const income = paid.filter((p) => !p.firstShiftFree).reduce((n, p) => n + p.fee, 0);
   const held = db.payments.filter((p) => p.status === "held");
   const refunded = db.payments.reduce((n, p) => n + p.refunded, 0);
+  // Estimate until the real card provider reports its charges: 1.5% + 20p of what the shop paid.
+  const processing = (x: { shopPays: number }) => Math.round((x.shopPays * 0.015 + 0.2) * 100) / 100;
+  const processingTotal = paid.reduce((a, p) => a + processing(p), 0);
+  const exportCsv = () => {
+    const lines = ["Date,Shop,Pro,Shop paid,Pro gets,Fee,Processing fee (estimate),Net income,Status"].concat(
+      rows.map((p) => [new Date(p.at).toISOString().slice(0, 10), `"${shopName(db, p.shopId)}"`, `"${proName(db, p.proId)}"`, p.shopPays, p.proGets, p.firstShiftFree ? 0 : p.fee, processing(p), (p.firstShiftFree ? 0 : p.fee) - processing(p), LABEL[p.status]].join(",")),
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = "gigbarber-payments.csv";
+    a.click();
+  };
   const n = (k: PaymentStatus) => db.payments.filter((p) => p.status === k).length;
 
   return (
     <>
-      <PageHead title="Payments" sub="Money in and out. The shop invoice shows the service fee as its own line. The pro statement shows no fee." />
+      <PageHead title="Payments" sub="Money in and out. The shop invoice shows the service fee as its own line. The pro statement shows no fee.">
+        <button className="btn ghost" onClick={exportCsv}>Export CSV</button>
+      </PageHead>
 
-      <div className="grid c4">
+      <div className="grid c5">
         <Stat icon="pound" label="Fee income" gold value={gbp(income)} note="GigBarber's share, paid shifts" />
         <Stat icon="card" label="Paid by shops" value={gbp(paid.reduce((n, p) => n + p.shopPays, 0))} note={`${paid.length} payments`} />
         <Stat icon="clock" label="On hold" value={gbp(held.reduce((n, p) => n + p.shopPays, 0))} note={`${held.length} payments`} />
+        <Stat icon="pound" label="Net income" value={gbp(income - processingTotal)} note={`Fee income minus ${gbp(processingTotal)} estimated card fees`} />
         <Stat icon="alert" label="Refunded" value={gbp(refunded)} note="Total sent back to shops" />
       </div>
 
       <Tabs value={tab} onChange={setTab} options={[{ id: "all", label: "All", n: db.payments.length }, { id: "held", label: "On hold", n: n("held") }, { id: "paid", label: "Paid", n: n("paid") }, { id: "refunded", label: "Refunded", n: n("refunded") }]} />
 
       <div className="table-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead>
             <tr>
               <th>Date</th>
@@ -51,13 +66,13 @@ export default function Payments() {
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} onClick={() => setOpen(p.id)}>
-                <td>{dateTime(p.at)}</td>
-                <td>{shopName(db, p.shopId)}</td>
-                <td>{proName(db, p.proId)}</td>
-                <td className="num">{gbp(p.shopPays)}</td>
-                <td className="num">{gbp(p.proGets)}</td>
-                <td className="num">{p.firstShiftFree ? "Free" : gbp(p.fee)}</td>
-                <td>
+                <td data-label="Date">{dateTime(p.at)}</td>
+                <td data-label="Shop">{shopName(db, p.shopId)}</td>
+                <td data-label="Pro">{proName(db, p.proId)}</td>
+                <td className="num" data-label="Shop paid">{gbp(p.shopPays)}</td>
+                <td className="num" data-label="Pro gets">{gbp(p.proGets)}</td>
+                <td className="num" data-label="Fee">{p.firstShiftFree ? "Free" : gbp(p.fee)}</td>
+                <td data-label="Status">
                   <Badge tone={tone(p.status)}>{LABEL[p.status]}</Badge>
                 </td>
               </tr>

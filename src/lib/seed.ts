@@ -6,8 +6,9 @@ const D = 24 * H;
 // Money rules, same as the apps: the shop pays the pro's price plus the service fee.
 // Admin sees all three numbers. The apps never show the fee.
 export const split = (shopPays: number, feePercent: number) => {
-  const proGets = Math.floor(shopPays / (1 + feePercent / 100));
-  return { proGets, fee: shopPays - proGets };
+  // Whole pence, nearest penny, same as the apps. The fee is whatever is left of what the shop paid.
+  const proGets = Math.round((shopPays / (1 + feePercent / 100)) * 100) / 100;
+  return { proGets, fee: Math.round((shopPays - proGets) * 100) / 100 };
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,11 +21,16 @@ export const DEFAULT_SETTINGS: Settings = {
   shopCancelOnDayProGets: 100,
   strikesToPause: 3,
   minRatingsToShow: 3,
-  verificationTargetHours: 24,
+  verificationTargetHours: 48,
   insuranceReminderDays: 30,
+  insuranceFinalReminderDays: 7,
+  urgentFeePercent: 0,
+  ratingWindowDays: 1,
   travelMiles: [1, 3, 5, 10, 15, 20],
   roles: ["Barber", "Hairdresser", "Stylist", "Junior"],
   skills: ["Skin fades", "Scissor cuts", "Beard shave and trim", "Hot towel shave", "Afro hair", "Threading", "Ear and nose waxing", "Ear and nose flaming"],
+  cities: ["London"],
+  languages: ["English"],
   reportReasons: ["No-show", "Late", "Behaviour", "Payment", "Profile photo", "Other"],
 };
 

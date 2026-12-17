@@ -15,6 +15,8 @@ export default function Approvals() {
   const [view, setView] = useState<{ pro: Pro; key: DocKey }>();
   const [rejectDoc, setRejectDoc] = useState<{ pro: Pro; key: DocKey }>();
   const [rejectPro, setRejectPro] = useState<Pro>();
+  // What the admin checked on the insurance paper. Both ticks and an end date are needed to approve it.
+  const [ins, setIns] = useState<Record<string, { pl: boolean; tc: boolean; expiry: string }>>({});
   if (!db) return null;
 
   const waiting = db.pros.filter((p) => p.status === "pending").sort((a, b) => a.joined - b.joined);
@@ -23,7 +25,7 @@ export default function Approvals() {
 
   return (
     <>
-      <PageHead title="Approvals" sub={`New pros cannot take shifts until their photo ID, insurance and certificate are checked. Target: ${db.settings.verificationTargetHours} hours.`}>
+      <PageHead title="Approvals" sub={`New pros cannot take shifts until their photo ID and insurance are checked. The certificate is optional. Target: ${db.settings.verificationTargetHours} hours.`}>
         <Tabs value={tab} onChange={setTab} options={[{ id: "waiting", label: "Waiting", n: waiting.length }, { id: "rejected", label: "Rejected", n: rejected.length }]} />
       </PageHead>
 
@@ -58,11 +60,27 @@ export default function Approvals() {
                       <div className="grow">
                         <b>{DOC_LABEL[k]}</b>
                         <small>
-                          {d.state === "missing" ? (k === "insurance" ? "Pro said: not insured yet" : "Not uploaded") : d.expiry ? `Ends ${new Date(d.expiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "Uploaded"}
+                          {d.state === "missing" ? (k === "insurance" ? "Pro said: not insured yet" : k === "certificate" ? "Optional, not uploaded" : "Not uploaded") : d.expiry ? `Ends ${new Date(d.expiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "Uploaded"}
                           {d.note ? ` · ${d.note}` : ""}
                         </small>
+                        {k === "insurance" && tab === "waiting" && d.state === "submitted" ? (
+                          <div className="row" style={{ gap: 12, marginTop: 6, flexWrap: "wrap" }}>
+                            <label className="row" style={{ gap: 6, cursor: "pointer" }}>
+                              <input type="checkbox" checked={ins[p.id]?.pl ?? false} onChange={(e) => setIns((x) => ({ ...x, [p.id]: { pl: e.target.checked, tc: x[p.id]?.tc ?? false, expiry: x[p.id]?.expiry ?? d.expiry ?? "" } }))} />
+                              <small>Public liability covered</small>
+                            </label>
+                            <label className="row" style={{ gap: 6, cursor: "pointer" }}>
+                              <input type="checkbox" checked={ins[p.id]?.tc ?? false} onChange={(e) => setIns((x) => ({ ...x, [p.id]: { pl: x[p.id]?.pl ?? false, tc: e.target.checked, expiry: x[p.id]?.expiry ?? d.expiry ?? "" } }))} />
+                              <small>Treatment cover</small>
+                            </label>
+                            <label className="row" style={{ gap: 6 }}>
+                              <small>Ends on</small>
+                              <input className="input" type="date" style={{ width: 160 }} value={ins[p.id]?.expiry ?? d.expiry ?? ""} onChange={(e) => setIns((x) => ({ ...x, [p.id]: { pl: x[p.id]?.pl ?? false, tc: x[p.id]?.tc ?? false, expiry: e.target.value } }))} />
+                            </label>
+                          </div>
+                        ) : null}
                       </div>
-                      <Badge tone={d.state === "approved" ? "ok" : d.state === "rejected" ? "urgent" : "muted"}>{d.state === "missing" ? "Missing" : d.state === "submitted" ? "To check" : d.state === "approved" ? "Approved" : "Rejected"}</Badge>
+                      <Badge tone={d.state === "approved" ? "ok" : d.state === "rejected" ? "urgent" : "muted"}>{d.state === "missing" ? (k === "certificate" ? "None" : "Missing") : d.state === "submitted" ? "To check" : d.state === "approved" ? "Approved" : "Rejected"}</Badge>
                       <div className="row" style={{ gap: 6 }}>
                         {d.state !== "missing" ? (
                           <button className="btn ghost sm" onClick={() => setView({ pro: p, key: k })}>
@@ -71,7 +89,12 @@ export default function Approvals() {
                         ) : null}
                         {tab === "waiting" && d.state === "submitted" ? (
                           <>
-                            <button className="btn sm" onClick={() => actions.reviewDoc(p.id, k, "approved")}>
+                            <button
+                              className="btn sm"
+                              disabled={k === "insurance" && !(ins[p.id]?.pl && ins[p.id]?.tc && (ins[p.id]?.expiry || d.expiry))}
+                              title={k === "insurance" ? "Tick both covers and set the end date first" : undefined}
+                              onClick={() => actions.reviewDoc(p.id, k, "approved", undefined, k === "insurance" ? ins[p.id]?.expiry || d.expiry : undefined)}
+                            >
                               Approve
                             </button>
                             <button className="btn danger sm" onClick={() => setRejectDoc({ pro: p, key: k })}>
@@ -99,7 +122,7 @@ export default function Approvals() {
 
               {tab === "waiting" ? (
                 <>
-                  {!allDocsApproved(p) ? <div className="notice info">Approve every document first. A pro without checked insurance cannot take shifts.</div> : null}
+                  {!allDocsApproved(p) ? <div className="notice info">Approve the photo ID and insurance first, and check any certificate that was uploaded. A pro without checked insurance cannot take shifts.</div> : null}
                   <div className="row">
                     <button className="btn" disabled={!allDocsApproved(p)} onClick={() => actions.decidePro(p.id, "approve")}>
                       Approve registration

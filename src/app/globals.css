@@ -85,11 +85,12 @@ h1, h2, h3, h4, p { margin: 0; }
 .card .sub { color: var(--muted); font-size: 14px; }
 .grid { display: grid; gap: 16px; }
 .grid.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .grid.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid.split { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-@media (max-width: 1100px) { .grid.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.split, .grid.c3 { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .grid.c4, .grid.c2 { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .grid.c5, .grid.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.split, .grid.c3 { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .grid.c5, .grid.c4, .grid.c2 { grid-template-columns: 1fr; } }
 
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 4px; }
 .stat .k { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; display: flex; align-items: center; gap: 8px; }
@@ -219,3 +220,16 @@ table.tbl { width: 100%; border-collapse: collapse; min-width: 720px; }
 .login p { color: var(--muted); }
 .doc > .row { margin-left: auto; }
 .page { padding-bottom: 96px; }
+
+/* ---------- tables become cards on a phone ---------- */
+@media (max-width: 640px) {
+  table.tbl.cards { min-width: 0; display: block; }
+  .tbl.cards thead { display: none; }
+  .tbl.cards tbody, .tbl.cards tr { display: block; }
+  .tbl.cards tbody tr { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .tbl.cards tr:last-child { border-bottom: 0; }
+  .tbl.cards td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border: 0; text-align: right; }
+  .tbl.cards td::before { content: attr(data-label); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; text-align: left; flex: none; }
+  .tbl.cards .num { text-align: right; }
+  .tbl.cards tbody tr:hover td { background: transparent; }
+}

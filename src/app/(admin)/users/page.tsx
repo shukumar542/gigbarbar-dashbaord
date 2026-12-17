@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, Badge, Drawer, Empty, PageHead, ReasonModal, Tabs } from "@/components/ui";
+import { Avatar, Badge, Drawer, Empty, Modal, PageHead, ReasonModal, Tabs } from "@/components/ui";
 import { day, DOC_LABEL, ratingText, STATUS_LABEL } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
 import type { AccountStatus, DB, DocKey, Pro, Shop } from "@/lib/types";
@@ -130,6 +130,7 @@ export default function Users() {
 
 function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: string; onClose: () => void }) {
   const [ask, setAsk] = useState<"pause" | "remove" | "strike">();
+  const [viewDoc, setViewDoc] = useState<DocKey>();
   const pro = kind === "pro" ? db.pros.find((p) => p.id === id) : undefined;
   const shop = kind === "shop" ? db.shops.find((s) => s.id === id) : undefined;
   const u: Pro | Shop | undefined = pro ?? shop;
@@ -207,7 +208,8 @@ function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: s
                 <b>{DOC_LABEL[k]}</b>
                 {pro.docs[k].expiry ? <small>Ends {new Date(pro.docs[k].expiry!).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small> : null}
               </div>
-              <Badge tone={pro.docs[k].state === "approved" ? "ok" : pro.docs[k].state === "rejected" ? "urgent" : "muted"}>{pro.docs[k].state === "missing" ? "Missing" : pro.docs[k].state === "submitted" ? "To check" : pro.docs[k].state === "approved" ? "Approved" : "Rejected"}</Badge>
+              <Badge tone={pro.docs[k].state === "approved" ? "ok" : pro.docs[k].state === "rejected" ? "urgent" : "muted"}>{pro.docs[k].state === "missing" ? (k === "certificate" ? "None" : "Missing") : pro.docs[k].state === "submitted" ? "To check" : pro.docs[k].state === "approved" ? "Approved" : "Rejected"}</Badge>
+              {pro.docs[k].state !== "missing" ? <button className="btn ghost sm" onClick={() => setViewDoc(k)}>View</button> : null}
             </div>
           ))}
         </div>
@@ -227,6 +229,18 @@ function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: s
               <Badge tone={s.status === "cancelled" ? "urgent" : s.status === "done" ? "ok" : "muted"}>{s.status}</Badge>
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {pro ? (
+        <div className="section">
+          <h4>Payouts and tax</h4>
+          <div className="row">
+            <button className="btn ghost sm" onClick={() => actions.info("Payout history shows here once the payment provider is connected")}>View payouts</button>
+            <button className="btn ghost sm" onClick={() => actions.info("Bank details are held by the payment provider. Shown here once connected")}>Bank details</button>
+            <button className="btn ghost sm" onClick={() => actions.info("HMRC export is made once real payments exist")}>Export for HMRC</button>
+          </div>
+          <small style={{ color: "var(--muted)" }}>Placeholders until the backend is connected.</small>
         </div>
       ) : null}
 
@@ -263,6 +277,12 @@ function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: s
         </div>
       </div>
 
+      {viewDoc ? (
+        <Modal title={`${DOC_LABEL[viewDoc]}: ${name}`} onClose={() => setViewDoc(undefined)}>
+          <div style={{ height: 200, border: "1px dashed var(--line)", borderRadius: 12, display: "grid", placeItems: "center", color: "var(--muted)", textAlign: "center", padding: 16 }}>The uploaded file shows here.<br />Demo only: no real file yet. Documents are only seen by admin.</div>
+          <button className="btn ghost" onClick={() => setViewDoc(undefined)}>Close</button>
+        </Modal>
+      ) : null}
       {ask === "pause" ? (
         <ReasonModal title={`Pause ${name}?`} text="They cannot take or post shifts until you make them active again." confirm="Pause account" reasons={PAUSE_REASONS} onClose={() => setAsk(undefined)} onConfirm={(r) => { actions.setStatus(kind, id, "paused", r); setAsk(undefined); }} />
       ) : null}

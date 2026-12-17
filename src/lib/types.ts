@@ -62,6 +62,8 @@ export type Shift = {
   applicants: number;
   cancelledBy?: "shop" | "pro" | "admin";
   cancelReason?: string;
+  noShow?: "pro" | "shop"; // set by admin
+  outcomePercent?: number; // admin changed what the pro gets after a cancellation, in %
   chair?: boolean; // "Pro has clients": the pro pays the chair fee (shopPays here), GigBarber takes its fee from the shop side
 };
 
@@ -110,9 +112,14 @@ export type Settings = {
   minRatingsToShow: number; // a rating stays hidden until it has this many ratings
   verificationTargetHours: number;
   insuranceReminderDays: number;
+  insuranceFinalReminderDays: number; // the second, closer reminder (7 days)
+  urgentFeePercent: number; // extra fee on urgent shifts, 0 = off
+  ratingWindowDays: number; // days after a shift that both sides can rate
   travelMiles: number[];
   roles: string[];
   skills: string[];
+  cities: string[]; // where the service runs (more later)
+  languages: string[];
   reportReasons: string[];
 };
 
