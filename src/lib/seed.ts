@@ -25,7 +25,6 @@ export const DEFAULT_SETTINGS: Settings = {
   insuranceReminderDays: 30,
   insuranceFinalReminderDays: 7,
   urgentFeePercent: 0,
-  ratingWindowDays: 1,
   travelMiles: [1, 3, 5, 10, 15, 20],
   roles: ["Barber", "Hairdresser", "Stylist", "Junior"],
   skills: ["Skin fades", "Scissor cuts", "Beard shave and trim", "Hot towel shave", "Afro hair", "Threading", "Ear and nose waxing", "Ear and nose flaming"],

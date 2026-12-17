@@ -5,6 +5,7 @@ import { Field, PageHead } from "@/components/ui";
 import { gbp } from "@/lib/format";
 import { split } from "@/lib/seed";
 import { actions, useDB } from "@/lib/store";
+import { V2 } from "@/lib/features";
 import type { Settings } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -46,7 +47,7 @@ function Form({ initial }: { initial: Settings }) {
       <div className="grid c2">
         <section className="card">
           <h2>Fees</h2>
-          {num("urgentFeePercent", "Extra fee for urgent shifts", { suffix: "%", max: 100, hint: "0 means urgent shifts cost the same. Charged to the shop." })}
+          {V2.urgentFee ? num("urgentFeePercent", "Extra fee for urgent shifts", { suffix: "%", max: 100, hint: "0 means urgent shifts cost the same. Charged to the shop." }) : null}
           {num("serviceFeePercent", "Service fee (shifts)", { suffix: "%", max: 100, hint: "Charged to the shop, on top of the pro's price. Pros pay nothing." })}
           <div className="notice info">
             Example: the pro asks to take home <b>{gbp(ex.proGets)}</b>. The shop pays <b>{gbp(100)}</b>. GigBarber keeps <b>{gbp(ex.fee)}</b>. The apps never show the fee.
@@ -76,7 +77,6 @@ function Form({ initial }: { initial: Settings }) {
 
         <section className="card">
           <h2>Ratings</h2>
-          {num("ratingWindowDays", "Rating window", { suffix: "days", max: 60, hint: "Both sides can rate each other this long after the shift. 1 day = 24 hours." })}
           {num("minRatingsToShow", "Ratings needed before one is shown", { max: 20, hint: "Applies to the overall rating, each skill and each category. Until then it shows as New." })}
           <div className="grid">
             <small style={{ color: "var(--muted)" }}>Pros are rated on skill, punctuality, professionalism, reliability and communication.</small>
@@ -96,8 +96,8 @@ function Form({ initial }: { initial: Settings }) {
         <h2>Lists</h2>
         <Chips label="Professional types" items={s.roles} onChange={(v) => setS((p) => ({ ...p, roles: v as string[] }))} hint="Add makeup, nails or beauty here later. No code needed." />
         <Chips label="Skills" items={s.skills} onChange={(v) => setS((p) => ({ ...p, skills: v as string[] }))} />
-        <Chips label="Cities" items={s.cities} onChange={(v) => setS((p) => ({ ...p, cities: v as string[] }))} hint="Where GigBarber runs. Add a city when you open it." />
-        <Chips label="Languages" items={s.languages} onChange={(v) => setS((p) => ({ ...p, languages: v as string[] }))} />
+        {V2.citiesLanguages ? <Chips label="Cities" items={s.cities} onChange={(v) => setS((p) => ({ ...p, cities: v as string[] }))} hint="Where GigBarber runs. Add a city when you open it." /> : null}
+        {V2.citiesLanguages ? <Chips label="Languages" items={s.languages} onChange={(v) => setS((p) => ({ ...p, languages: v as string[] }))} /> : null}
         <Chips label="Report reasons" items={s.reportReasons} onChange={(v) => setS((p) => ({ ...p, reportReasons: v as string[] }))} />
         <Chips label="Travel distances (miles)" items={s.travelMiles} numeric onChange={(v) => setS((p) => ({ ...p, travelMiles: v as number[] }))} />
       </section>

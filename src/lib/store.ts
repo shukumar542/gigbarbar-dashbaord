@@ -6,7 +6,7 @@ import type { AccountStatus, DB, DocKey, Settings } from "./types";
 
 // A tiny store. The data is saved in this browser, so a reload keeps your changes.
 // When the backend exists, these functions become API calls and the screens stay the same.
-const KEY = "gigbarber.admin.v8";
+const KEY = "gigbarber.admin.v9";
 
 let state: DB | null = null;
 const listeners = new Set<() => void>();

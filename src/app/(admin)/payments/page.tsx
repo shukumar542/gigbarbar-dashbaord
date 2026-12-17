@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Badge, Drawer, Empty, Field, Modal, PageHead, Stat, Tabs } from "@/components/ui";
 import { dateTime, gbp, proName, shopName } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
+import { V2 } from "@/lib/features";
 import type { DB, PaymentStatus } from "@/lib/types";
 
 const tone = (s: PaymentStatus) => (s === "paid" ? "ok" : s === "held" ? "muted" : "urgent");
@@ -37,14 +38,14 @@ export default function Payments() {
   return (
     <>
       <PageHead title="Payments" sub="Money in and out. The shop invoice shows the service fee as its own line. The pro statement shows no fee.">
-        <button className="btn ghost" onClick={exportCsv}>Export CSV</button>
+        {V2.paymentsExtras ? <button className="btn ghost" onClick={exportCsv}>Export CSV</button> : null}
       </PageHead>
 
-      <div className="grid c5">
+      <div className={V2.paymentsExtras ? "grid c5" : "grid c4"}>
         <Stat icon="pound" label="Fee income" gold value={gbp(income)} note="GigBarber's share, paid shifts" />
         <Stat icon="card" label="Paid by shops" value={gbp(paid.reduce((n, p) => n + p.shopPays, 0))} note={`${paid.length} payments`} />
         <Stat icon="clock" label="On hold" value={gbp(held.reduce((n, p) => n + p.shopPays, 0))} note={`${held.length} payments`} />
-        <Stat icon="pound" label="Net income" value={gbp(income - processingTotal)} note={`Fee income minus ${gbp(processingTotal)} estimated card fees`} />
+        {V2.paymentsExtras ? <Stat icon="pound" label="Net income" value={gbp(income - processingTotal)} note={`Fee income minus ${gbp(processingTotal)} estimated card fees`} /> : null}
         <Stat icon="alert" label="Refunded" value={gbp(refunded)} note="Total sent back to shops" />
       </div>
 

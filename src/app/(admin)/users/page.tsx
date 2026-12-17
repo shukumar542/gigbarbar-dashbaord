@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Avatar, Badge, Drawer, Empty, Modal, PageHead, ReasonModal, Tabs } from "@/components/ui";
 import { day, DOC_LABEL, ratingText, STATUS_LABEL } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
+import { V2 } from "@/lib/features";
 import type { AccountStatus, DB, DocKey, Pro, Shop } from "@/lib/types";
 
 const PAUSE_REASONS = ["Strikes", "Report under review", "Insurance ended", "Payment problem", "Other"];
@@ -234,11 +235,11 @@ function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: s
 
       {pro ? (
         <div className="section">
-          <h4>Payouts and tax</h4>
+          <h4>{V2.hmrcExport ? "Payouts and tax" : "Payouts"}</h4>
           <div className="row">
             <button className="btn ghost sm" onClick={() => actions.info("Payout history shows here once the payment provider is connected")}>View payouts</button>
             <button className="btn ghost sm" onClick={() => actions.info("Bank details are held by the payment provider. Shown here once connected")}>Bank details</button>
-            <button className="btn ghost sm" onClick={() => actions.info("HMRC export is made once real payments exist")}>Export for HMRC</button>
+            {V2.hmrcExport ? <button className="btn ghost sm" onClick={() => actions.info("HMRC export is made once real payments exist")}>Export for HMRC</button> : null}
           </div>
           <small style={{ color: "var(--muted)" }}>Placeholders until the backend is connected.</small>
         </div>

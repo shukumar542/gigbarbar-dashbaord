@@ -114,7 +114,6 @@ export type Settings = {
   insuranceReminderDays: number;
   insuranceFinalReminderDays: number; // the second, closer reminder (7 days)
   urgentFeePercent: number; // extra fee on urgent shifts, 0 = off
-  ratingWindowDays: number; // days after a shift that both sides can rate
   travelMiles: number[];
   roles: string[];
   skills: string[];
