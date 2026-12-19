@@ -113,7 +113,7 @@ export type Settings = {
   verificationTargetHours: number;
   insuranceReminderDays: number;
   insuranceFinalReminderDays: number; // the second, closer reminder (7 days)
-  urgentFeePercent: number; // extra fee on urgent shifts, 0 = off
+  urgentFeePercent: number; // service fee on urgent shifts (22%), instead of the normal fee
   travelMiles: number[];
   roles: string[];
   skills: string[];

@@ -47,7 +47,7 @@ function Form({ initial }: { initial: Settings }) {
       <div className="grid c2">
         <section className="card">
           <h2>Fees</h2>
-          {V2.urgentFee ? num("urgentFeePercent", "Extra fee for urgent shifts", { suffix: "%", max: 100, hint: "0 means urgent shifts cost the same. Charged to the shop." }) : null}
+          {V2.urgentFee ? num("urgentFeePercent", "Service fee (urgent shifts)", { suffix: "%", max: 100, hint: "Charged to the shop instead of the normal fee when a shift is urgent. Pros pay nothing." }) : null}
           {num("serviceFeePercent", "Service fee (shifts)", { suffix: "%", max: 100, hint: "Charged to the shop, on top of the pro's price. Pros pay nothing." })}
           <div className="notice info">
             Example: the pro asks to take home <b>{gbp(ex.proGets)}</b>. The shop pays <b>{gbp(100)}</b>. GigBarber keeps <b>{gbp(ex.fee)}</b>. The apps never show the fee.

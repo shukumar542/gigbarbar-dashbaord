@@ -48,7 +48,7 @@ export default function Shifts() {
           </thead>
           <tbody>
             {rows.map((s) => {
-              const m = split(s.shopPays, s.chair ? db.settings.proHasClientsFeePercent : db.settings.serviceFeePercent);
+              const m = split(s.shopPays, s.chair ? db.settings.proHasClientsFeePercent : s.urgent ? db.settings.urgentFeePercent : db.settings.serviceFeePercent);
               return (
                 <tr key={s.id} onClick={() => setOpen(s.id)}>
                   <td data-label="When">
@@ -87,7 +87,7 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
   const [now] = useState(() => Date.now());
   const s: Shift | undefined = db.shifts.find((x) => x.id === id);
   if (!s) return null;
-  const feePct = s.chair ? db.settings.proHasClientsFeePercent : db.settings.serviceFeePercent;
+  const feePct = s.chair ? db.settings.proHasClientsFeePercent : s.urgent ? db.settings.urgentFeePercent : db.settings.serviceFeePercent;
   const m = split(s.shopPays, feePct);
   const pay = db.payments.find((p) => p.shiftId === s.id);
   const reports = db.reports.filter((r) => r.shiftId === s.id);
