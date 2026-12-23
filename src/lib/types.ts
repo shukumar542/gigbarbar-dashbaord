@@ -1,7 +1,7 @@
 // Frontend-only types. The backend will replace the mock data later.
 
 export type DocState = "missing" | "submitted" | "approved" | "rejected";
-export type Doc = { state: DocState; note?: string; expiry?: string };
+export type Doc = { state: DocState; note?: string; expiry?: string; replaced?: boolean }; // replaced: the pro uploaded a new file, so admin must check it again
 export type DocKey = "id" | "insurance" | "certificate";
 export type AccountStatus = "pending" | "active" | "paused" | "removed" | "rejected";
 
@@ -25,6 +25,7 @@ export type Pro = {
   note?: string; // reason for the last pause, removal or rejection
   photo?: string; // optional profile picture shops can see: "emoji:X" or "photo" (an uploaded image)
   photoChecked?: boolean; // the first picture is checked with the insurance check
+  tax?: { dob: string; address: string; utr: string }; // asked before the first payout. Only admin sees it
 };
 
 export type Shop = {
@@ -80,6 +81,8 @@ export type Payment = {
   status: PaymentStatus;
   at: number;
   refunded: number;
+  proFinal?: number; // set when admin changed the split by hand after a part refund
+  refundReason?: string;
   note?: string;
 };
 
@@ -111,6 +114,7 @@ export type Settings = {
   strikesToPause: number;
   minRatingsToShow: number; // a rating stays hidden until it has this many ratings
   verificationTargetHours: number;
+  autoConfirmHours: number; // after a shift ends, a shift nobody confirmed or reported confirms itself and the pro is paid
   insuranceReminderDays: number;
   insuranceFinalReminderDays: number; // the second, closer reminder (7 days)
   urgentFeePercent: number; // service fee on urgent shifts (22%), instead of the normal fee

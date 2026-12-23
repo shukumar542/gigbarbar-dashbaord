@@ -6,7 +6,7 @@ import type { AccountStatus, DB, DocKey, Settings } from "./types";
 
 // A tiny store. The data is saved in this browser, so a reload keeps your changes.
 // When the backend exists, these functions become API calls and the screens stay the same.
-const KEY = "gigbarber.admin.v10";
+const KEY = "gigbarber.admin.v11";
 
 let state: DB | null = null;
 const listeners = new Set<() => void>();
@@ -94,7 +94,7 @@ export const actions = {
     mutate((db) => {
       const p = db.pros.find((x) => x.id === proId);
       if (!p) return;
-      p.docs[key] = { ...p.docs[key], state: decision, note: decision === "rejected" ? note : undefined, ...(expiry ? { expiry } : {}) };
+      p.docs[key] = { ...p.docs[key], state: decision, note: decision === "rejected" ? note : undefined, replaced: undefined, ...(expiry ? { expiry } : {}) };
       if (key === "insurance" && decision === "approved" && p.photo) p.photoChecked = true; // the first picture is checked with the insurance check
       const label = key === "id" ? "photo ID" : key;
       return `${decision === "approved" ? "Approved" : "Rejected"} ${p.name}'s ${label}`;
@@ -230,11 +230,13 @@ export const actions = {
     say("Shift cancelled. Both sides are told.");
   },
 
-  refund(paymentId: string, amount: number) {
+  refund(paymentId: string, amount: number, reason: string, proByHand?: number) {
     mutate((db) => {
       const p = db.payments.find((x) => x.id === paymentId);
       if (!p) return;
       p.refunded = Math.min(p.shopPays, p.refunded + amount);
+      p.refundReason = reason;
+      p.proFinal = proByHand;
       p.status = p.refunded >= p.shopPays ? "refunded" : "partly-refunded";
       const shop = db.shops.find((x) => x.id === p.shopId);
       return `Refunded ${gbp(amount)} to ${shop?.business ?? "a shop"}`;

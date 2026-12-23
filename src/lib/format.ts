@@ -47,3 +47,16 @@ export const ratingText = (rating: number, count: number, min: number) => (count
 /** UK GDPR: a data request must be answered within one month. */
 export const DATA_MONTH_MS = 30 * 24 * 3600 * 1000;
 export const dataDaysLeft = (at: number, now: number) => Math.ceil((at + DATA_MONTH_MS - now) / 86400000);
+
+/** Whole days until a date like "2027-03-14". Negative when it has passed. */
+export const daysUntil = (iso: string, now: number) => Math.ceil((new Date(iso).getTime() - now) / 86400000);
+
+/** A part refund: what the shop gets back, and how the rest is shared between the pro and GigBarber (in the same proportion as the payment). */
+export function refundSplit(p: { shopPays: number; proGets: number; fee: number; proFinal?: number }, refund: number, proByHand?: number) {
+  const r = Math.min(Math.max(refund, 0), p.shopPays);
+  const rest = p.shopPays - r;
+  const manual = proByHand ?? p.proFinal;
+  const auto = p.shopPays ? Math.round(((p.proGets * rest) / p.shopPays) * 100) / 100 : 0;
+  const pro = manual === undefined ? auto : Math.min(Math.max(manual, 0), Math.round(rest * 100) / 100);
+  return { shop: Math.round(r * 100) / 100, pro, gigbarber: Math.round((rest - pro) * 100) / 100 };
+}

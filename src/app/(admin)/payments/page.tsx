@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge, Drawer, Empty, Field, Modal, PageHead, Stat, Tabs } from "@/components/ui";
-import { dateTime, gbp, proName, shopName } from "@/lib/format";
+import { dateTime, gbp, proName, refundSplit, shopName } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
 import { V2 } from "@/lib/features";
 import type { DB, PaymentStatus } from "@/lib/types";
@@ -65,19 +65,22 @@ export default function Payments() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => (
+            {rows.map((p) => {
+              const chair = !!db.shifts.find((x) => x.id === p.shiftId)?.chair; // "Pro has clients": the pro pays, the shop gets
+              return (
               <tr key={p.id} onClick={() => setOpen(p.id)}>
                 <td data-label="Date">{dateTime(p.at)}</td>
                 <td data-label="Shop">{shopName(db, p.shopId)}</td>
                 <td data-label="Pro">{proName(db, p.proId)}</td>
-                <td className="num" data-label="Shop paid">{gbp(p.shopPays)}</td>
-                <td className="num" data-label="Pro gets">{gbp(p.proGets)}</td>
+                <td className="num" data-label="Shop paid">{chair ? <small style={{ display: "block", color: "var(--bronze)" }}>Pro pays</small> : null}{gbp(p.shopPays)}</td>
+                <td className="num" data-label="Pro gets">{chair ? <small style={{ display: "block", color: "var(--bronze)" }}>Shop gets</small> : null}{gbp(p.proGets)}</td>
                 <td className="num" data-label="Fee">{p.firstShiftFree ? "Free" : gbp(p.fee)}</td>
                 <td data-label="Status">
                   <Badge tone={tone(p.status)}>{LABEL[p.status]}</Badge>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
         {rows.length === 0 ? <Empty>No payments here.</Empty> : null}
@@ -91,9 +94,13 @@ export default function Payments() {
 function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }) {
   const p = db.payments.find((x) => x.id === id);
   const [refunding, setRefunding] = useState(false);
-  const left = p ? p.shopPays - p.refunded : 0;
+  const left = p ? Math.round((p.shopPays - p.refunded) * 100) / 100 : 0;
   const [amount, setAmount] = useState("");
+  const [byHand, setByHand] = useState(false);
+  const [proAmt, setProAmt] = useState("");
+  const [why, setWhy] = useState("");
   if (!p) return null;
+  const split = refundSplit({ ...p, proFinal: undefined }, p.refunded + Number(amount), byHand && proAmt !== "" ? Number(proAmt) : undefined);
   const shift = db.shifts.find((s) => s.id === p.shiftId);
 
   return (
@@ -113,10 +120,17 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
           <dt>Shop</dt><dd>{shopName(db, p.shopId)}</dd>
           <dt>Pro</dt><dd>{proName(db, p.proId)}</dd>
           <dt>Shift</dt><dd>{shift ? `${shift.role}, ${shift.startTime} to ${shift.endTime}` : p.shiftId}</dd>
-          <dt>Shop pays</dt><dd>{gbp(p.shopPays)}</dd>
-          <dt>Pro takes home</dt><dd>{gbp(p.proGets)}</dd>
+          <dt>{shift?.chair ? "Pro pays" : "Shop pays"}</dt><dd>{gbp(p.shopPays)}</dd>
+          <dt>{shift?.chair ? "Shop gets" : "Pro takes home"}</dt><dd>{gbp(p.proGets)}</dd>
           <dt>GigBarber fee</dt><dd>{p.firstShiftFree ? "£0 (free first shift)" : gbp(p.fee)}</dd>
           <dt>Refunded</dt><dd>{gbp(p.refunded)}</dd>
+          {p.refunded > 0 ? (
+            <>
+              <dt>After the refund: pro gets</dt><dd>{gbp(refundSplit(p, p.refunded).pro)}</dd>
+              <dt>After the refund: GigBarber gets</dt><dd>{gbp(refundSplit(p, p.refunded).gigbarber)}</dd>
+              {p.refundReason ? <><dt>Refund reason</dt><dd>{p.refundReason}</dd></> : null}
+            </>
+          ) : null}
         </dl>
       </div>
 
@@ -140,16 +154,44 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
           <Field label="Amount to refund" hint={`Up to ${gbp(left)}`}>
             <div className="money">
               <b>£</b>
-              <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+              <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, "").replace(/^(\d*\.\d{0,2}).*$/, "$1"))} />
             </div>
+          </Field>
+          {Number(amount) > 0 && Number(amount) <= left ? (
+            <div className="notice info">
+              <b>Before you send, this is who gets what</b>
+              <dl className="kv" style={{ marginTop: 8 }}>
+                <dt>{shopName(db, p.shopId)} (shop)</dt><dd>{gbp(split.shop)} back in total</dd>
+                <dt>{proName(db, p.proId)} (pro)</dt><dd>{gbp(split.pro)}</dd>
+                <dt>GigBarber</dt><dd>{gbp(split.gigbarber)}</dd>
+              </dl>
+              <small style={{ color: "var(--muted)" }}>{byHand ? "You set the pro's share by hand. GigBarber gets the rest." : "What is not refunded is shared between the pro and GigBarber in the same proportion as the original payment."}</small>
+            </div>
+          ) : null}
+          <label className="row" style={{ gap: 8, margin: "8px 0" }}>
+            <input type="checkbox" checked={byHand} onChange={(e) => { setByHand(e.target.checked); setProAmt(String(refundSplit(p, p.refunded + Number(amount)).pro)); }} />
+            Change the split by hand
+          </label>
+          {byHand ? (
+            <Field label="Pro gets" hint={`Up to ${gbp(Math.round((p.shopPays - p.refunded - Number(amount)) * 100) / 100)}. GigBarber gets the rest.`}>
+              <div className="money">
+                <b>£</b>
+                <input className="input" inputMode="decimal" value={proAmt} onChange={(e) => setProAmt(e.target.value.replace(/[^0-9.]/g, "").replace(/^(\d*\.\d{0,2}).*$/, "$1"))} />
+              </div>
+            </Field>
+          ) : null}
+          <Field label="Reason" hint="Kept in the payment record.">
+            <textarea className="input" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} />
           </Field>
           <div className="row">
             <button
               className="btn danger"
-              disabled={!Number(amount) || Number(amount) > left}
+              disabled={!Number(amount) || Number(amount) > left || !why.trim() || (byHand && proAmt === "")}
               onClick={() => {
-                actions.refund(p.id, Number(amount));
+                actions.refund(p.id, Math.round(Number(amount) * 100) / 100, why.trim(), byHand ? Number(proAmt) : undefined);
                 setRefunding(false);
+                setWhy("");
+                setByHand(false);
               }}
             >
               Send refund

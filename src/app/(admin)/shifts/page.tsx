@@ -63,8 +63,8 @@ export default function Shifts() {
                   </td>
                   <td data-label="Role">{s.role} {s.chair ? <Badge tone="muted">Pro has clients</Badge> : null}</td>
                   <td data-label="Pro">{s.hiredProId ? proName(db, s.hiredProId) : <span style={{ color: "var(--muted)" }}>{s.applicants} applied</span>}</td>
-                  <td className="num" data-label="Shop pays">{s.chair ? <small>Pro pays </small> : null}{gbp(s.shopPays)}</td>
-                  <td className="num" data-label="Pro gets">{s.chair ? <small>Shop gets </small> : null}{gbp(m.proGets)}</td>
+                  <td className="num" data-label="Shop pays">{s.chair ? <small style={{ display: "block", color: "var(--bronze)" }}>Pro pays</small> : null}{gbp(s.shopPays)}</td>
+                  <td className="num" data-label="Pro gets">{s.chair ? <small style={{ display: "block", color: "var(--bronze)" }}>Shop gets</small> : null}{gbp(m.proGets)}</td>
                   <td className="num" data-label="Fee">{gbp(m.fee)}</td>
                   <td data-label="Status">
                     <Badge tone={tone(s.status)}>{s.status}</Badge>
@@ -92,6 +92,7 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
   const pay = db.payments.find((p) => p.shiftId === s.id);
   const reports = db.reports.filter((r) => r.shiftId === s.id);
   const hrs = (s.start - now) / 3600000;
+  const started = s.start <= now; // no-show can only be marked once the shift has started
   const cut = db.settings.shopCancelHours;
   const rule = hrs > cut ? `More than ${cut} hours before: the shop pays nothing (${db.settings.shopCancelOver24hPays}%).` : hrs > 0 ? `Less than ${cut} hours before: the pro gets ${db.settings.shopCancelUnder24hProGets}%.` : `On the day: the pro gets ${db.settings.shopCancelOnDayProGets}%.`;
 
@@ -122,8 +123,8 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
       <div className="section">
         <h4>Money</h4>
         <dl className="kv">
-          <dt>{s.chair ? "Pro pays (fee)" : "Shop pays"}</dt><dd>{gbp(s.shopPays)}</dd>
-          <dt>{s.chair ? "Shop receives" : "Pro takes home"}</dt><dd>{gbp(m.proGets)}</dd>
+          <dt>{s.chair ? "Pro pays" : "Shop pays"}</dt><dd>{gbp(s.shopPays)}</dd>
+          <dt>{s.chair ? "Shop gets" : "Pro takes home"}</dt><dd>{gbp(m.proGets)}</dd>
           <dt>GigBarber fee</dt><dd>{gbp(m.fee)} ({feePct}%{s.chair ? ", charged to the shop" : ""})</dd>
           <dt>Payment</dt><dd>{pay ? <Link href="/payments" style={{ color: "var(--bronze)" }}>{pay.status}</Link> : "No payment yet"}</dd>
         </dl>
@@ -151,9 +152,10 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
         <div className="section">
           <h4>No-show</h4>
           <div className="row">
-            <button className="btn outline" disabled={!!s.noShow || !s.hiredProId} onClick={() => actions.markNoShow(s.id, "pro")}>Mark pro no-show</button>
-            <button className="btn outline" disabled={!!s.noShow} onClick={() => actions.markNoShow(s.id, "shop")}>Mark shop no-show</button>
+            <button className="btn outline" disabled={!started || !!s.noShow || !s.hiredProId} onClick={() => actions.markNoShow(s.id, "pro")}>Mark pro no-show</button>
+            <button className="btn outline" disabled={!started || !!s.noShow} onClick={() => actions.markNoShow(s.id, "shop")}>Mark shop no-show</button>
           </div>
+          {!started ? <small style={{ color: "var(--muted)" }}>These work once the shift has started.</small> : null}
         </div>
       ) : null}
       {s.status === "cancelled" && s.hiredProId ? (

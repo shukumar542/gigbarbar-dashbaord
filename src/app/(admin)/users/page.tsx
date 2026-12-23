@@ -235,6 +235,21 @@ function Detail({ db, kind, id, onClose }: { db: DB; kind: "pro" | "shop"; id: s
 
       {pro ? (
         <div className="section">
+          <h4>Tax details (admin only)</h4>
+          {pro.tax ? (
+            <dl className="kv">
+              <dt>Date of birth</dt><dd>{new Date(pro.tax.dob).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</dd>
+              <dt>Home address</dt><dd>{pro.tax.address}</dd>
+              <dt>NI number or UTR</dt><dd>{pro.tax.utr}</dd>
+            </dl>
+          ) : (
+            <small style={{ color: "var(--muted)" }}>Not given yet. The pro is asked before the first payout, and the payout is held until then.</small>
+          )}
+        </div>
+      ) : null}
+
+      {pro ? (
+        <div className="section">
           <h4>{V2.hmrcExport ? "Payouts and tax" : "Payouts"}</h4>
           <div className="row">
             <button className="btn ghost sm" onClick={() => actions.info("Payout history shows here once the payment provider is connected")}>View payouts</button>

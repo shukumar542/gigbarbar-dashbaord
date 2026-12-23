@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Avatar, Badge, Empty, Modal, PageHead, ReasonModal, Tabs } from "@/components/ui";
-import { allDocsApproved, DOC_LABEL, ago, hoursWaiting } from "@/lib/format";
+import { allDocsApproved, DOC_LABEL, ago, daysUntil, hoursWaiting } from "@/lib/format";
 import { actions, useDB } from "@/lib/store";
 import type { DocKey, Pro } from "@/lib/types";
 
@@ -11,7 +11,8 @@ const REJECT_REASONS = ["Photo is not clear", "Name does not match", "Document i
 
 export default function Approvals() {
   const db = useDB();
-  const [tab, setTab] = useState<"waiting" | "rejected">("waiting");
+  const [tab, setTab] = useState<"waiting" | "recheck" | "ending" | "rejected">("waiting");
+  const [now] = useState(() => (typeof window === "undefined" ? 0 : Date.now())); // read in the browser only
   const [view, setView] = useState<{ pro: Pro; key: DocKey }>();
   const [rejectDoc, setRejectDoc] = useState<{ pro: Pro; key: DocKey }>();
   const [rejectPro, setRejectPro] = useState<Pro>();
@@ -21,15 +22,20 @@ export default function Approvals() {
 
   const waiting = db.pros.filter((p) => p.status === "pending").sort((a, b) => a.joined - b.joined);
   const rejected = db.pros.filter((p) => p.status === "rejected");
-  const list = tab === "waiting" ? waiting : rejected;
+  // A pro who replaced a document must be checked again before taking new shifts.
+  const recheck = db.pros.filter((p) => p.status === "active" && DOC_KEYS.some((k) => p.docs[k].state === "submitted"));
+  // Active pros whose insurance ends within the reminder window (30 days), or already ended.
+  const ending = db.pros.filter((p) => p.status === "active" && p.docs.insurance.expiry && daysUntil(p.docs.insurance.expiry, now) <= db.settings.insuranceReminderDays);
+  const list = tab === "waiting" ? waiting : tab === "recheck" ? recheck : tab === "ending" ? ending : rejected;
+  const checking = tab === "waiting" || tab === "recheck";
 
   return (
     <>
       <PageHead title="Approvals" sub={`New pros cannot take shifts until their photo ID and insurance are checked. The certificate is optional. Target: ${db.settings.verificationTargetHours} hours.`}>
-        <Tabs value={tab} onChange={setTab} options={[{ id: "waiting", label: "Waiting", n: waiting.length }, { id: "rejected", label: "Rejected", n: rejected.length }]} />
+        <Tabs value={tab} onChange={setTab} options={[{ id: "waiting", label: "Waiting", n: waiting.length }, { id: "recheck", label: "Replaced documents", n: recheck.length }, { id: "ending", label: "Insurance ending", n: ending.length }, { id: "rejected", label: "Rejected", n: rejected.length }]} />
       </PageHead>
 
-      {list.length === 0 ? <Empty>{tab === "waiting" ? "No pros are waiting for approval." : "No rejected registrations."}</Empty> : null}
+      {list.length === 0 ? <Empty>{tab === "waiting" ? "No pros are waiting for approval." : tab === "recheck" ? "No replaced documents to check." : tab === "ending" ? "No insurance ends soon." : "No rejected registrations."}</Empty> : null}
 
       <div className="grid c2">
         {list.map((p) => {
@@ -48,13 +54,18 @@ export default function Approvals() {
                     <small style={{ display: "block" }}>{p.qualification}</small>
                   </div>
                 </div>
-                {tab === "waiting" ? <Badge tone={late ? "urgent" : "muted"}>{late ? `Late: ${hrs} h` : `${hrs} h waiting`}</Badge> : <Badge tone="urgent">Rejected</Badge>}
+                {tab === "waiting" ? <Badge tone={late ? "urgent" : "muted"}>{late ? `Late: ${hrs} h` : `${hrs} h waiting`}</Badge> : tab === "recheck" ? <Badge tone="urgent">Cannot take new shifts</Badge> : tab === "ending" ? <Badge tone="urgent">Insurance ending</Badge> : <Badge tone="urgent">Rejected</Badge>}
               </div>
 
               <div className="section">
                 <h4>Documents</h4>
+                {tab === "recheck" ? <div className="notice">{p.name} replaced a document. They cannot take new shifts until you have checked it again.</div> : null}
                 {DOC_KEYS.map((k) => {
                   const d = p.docs[k];
+                  const endsOn = k === "insurance" ? (ins[p.id]?.expiry || d.expiry) : undefined;
+                  const left = endsOn ? daysUntil(endsOn, now) : undefined;
+                  const ended = left !== undefined && left < 0; // a finished file cannot be approved
+                  const soon = left !== undefined && left >= 0 && left <= db.settings.insuranceReminderDays;
                   return (
                     <div className="doc" key={k}>
                       <div className="grow">
@@ -63,7 +74,12 @@ export default function Approvals() {
                           {d.state === "missing" ? (k === "insurance" ? "Pro said: not insured yet" : k === "certificate" ? "Optional, not uploaded" : "Not uploaded") : d.expiry ? `Ends ${new Date(d.expiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "Uploaded"}
                           {d.note ? ` · ${d.note}` : ""}
                         </small>
-                        {k === "insurance" && tab === "waiting" && d.state === "submitted" ? (
+                        {k === "insurance" && d.state !== "missing" && (ended || soon) ? (
+                          <div className="notice" style={{ marginTop: 6, borderColor: "var(--urgent)", color: "var(--urgent)", fontWeight: 700 }}>
+                            {ended ? `Insurance ended ${-left!} day${left === -1 ? "" : "s"} ago. A finished file cannot be approved.` : `Insurance ends in ${left} day${left === 1 ? "" : "s"}.`}
+                          </div>
+                        ) : null}
+                        {k === "insurance" && checking && d.state === "submitted" ? (
                           <div className="row" style={{ gap: 12, marginTop: 6, flexWrap: "wrap" }}>
                             <label className="row" style={{ gap: 6, cursor: "pointer" }}>
                               <input type="checkbox" checked={ins[p.id]?.pl ?? false} onChange={(e) => setIns((x) => ({ ...x, [p.id]: { pl: e.target.checked, tc: x[p.id]?.tc ?? false, expiry: x[p.id]?.expiry ?? d.expiry ?? "" } }))} />
@@ -87,12 +103,12 @@ export default function Approvals() {
                             View
                           </button>
                         ) : null}
-                        {tab === "waiting" && d.state === "submitted" ? (
+                        {checking && d.state === "submitted" ? (
                           <>
                             <button
                               className="btn sm"
-                              disabled={k === "insurance" && !(ins[p.id]?.pl && ins[p.id]?.tc && (ins[p.id]?.expiry || d.expiry))}
-                              title={k === "insurance" ? "Tick both covers and set the end date first" : undefined}
+                              disabled={k === "insurance" && (!(ins[p.id]?.pl && ins[p.id]?.tc && endsOn) || ended)}
+                              title={k === "insurance" ? (ended ? "The insurance has ended" : "Tick both covers and set the end date first") : undefined}
                               onClick={() => actions.reviewDoc(p.id, k, "approved", undefined, k === "insurance" ? ins[p.id]?.expiry || d.expiry : undefined)}
                             >
                               Approve
@@ -120,7 +136,11 @@ export default function Approvals() {
                 ) : null}
               </div>
 
-              {tab === "waiting" ? (
+              {tab === "recheck" ? (
+                <small style={{ color: "var(--muted)" }}>Approve or reject the replaced document. Until then the pro cannot take new shifts.</small>
+              ) : tab === "ending" ? (
+                <small style={{ color: "var(--muted)" }}>The pro is reminded {db.settings.insuranceReminderDays} and {db.settings.insuranceFinalReminderDays} days before. When it ends they cannot take shifts until a new file is approved.</small>
+              ) : tab === "waiting" ? (
                 <>
                   {!allDocsApproved(p) ? <div className="notice info">Approve the photo ID and insurance first, and check any certificate that was uploaded. A pro without checked insurance cannot take shifts.</div> : null}
                   <div className="row">

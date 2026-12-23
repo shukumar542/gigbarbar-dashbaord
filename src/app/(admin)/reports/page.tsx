@@ -58,6 +58,7 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
   const [text, setText] = useState("");
   const [ask, setAsk] = useState<"pause" | "refund" | "strike">();
   const [amount, setAmount] = useState("");
+  const [why, setWhy] = useState("");
   if (!r) return null;
 
   const targetIsPro = r.targetId && !r.targetId.startsWith("sh");
@@ -185,8 +186,11 @@ function Detail({ db, id, onClose }: { db: DB; id: string; onClose: () => void }
               <input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
             </div>
           </Field>
+          <Field label="Reason" hint="Kept in the payment record. To change the split by hand, use Payments.">
+            <textarea className="input" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} />
+          </Field>
           <div className="row">
-            <button className="btn danger" disabled={!Number(amount) || Number(amount) > left} onClick={() => { actions.refund(pay.id, Number(amount)); close(`Refunded ${gbp(Number(amount))} to the shop`); setAsk(undefined); }}>
+            <button className="btn danger" disabled={!Number(amount) || Number(amount) > left || !why.trim()} onClick={() => { actions.refund(pay.id, Number(amount), why.trim()); setWhy(""); close(`Refunded ${gbp(Number(amount))} to the shop`); setAsk(undefined); }}>
               Send refund
             </button>
             <button className="btn ghost" onClick={() => setAsk(undefined)}>

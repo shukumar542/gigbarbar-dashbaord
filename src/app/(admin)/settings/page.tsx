@@ -85,7 +85,8 @@ function Form({ initial }: { initial: Settings }) {
         </section>
 
         <section className="card">
-          <h2>Checks</h2>
+          <h2>Checks and payouts</h2>
+          {num("autoConfirmHours", "Confirm a shift by itself after", { suffix: "hours", max: 240, hint: "After a shift ends, if nobody confirmed it and nobody reported a problem, it confirms itself and the pro is paid." })}
           {num("verificationTargetHours", "Target time to check a new pro", { suffix: "hours", max: 240, hint: "Approvals older than this show as late." })}
           {num("insuranceReminderDays", "Insurance reminder", { suffix: "days", max: 120, hint: "Pros are reminded this long before their insurance ends." })}
           {num("insuranceFinalReminderDays", "Second insurance reminder", { suffix: "days", max: 60, hint: "A closer reminder, 7 days before by default." })}
